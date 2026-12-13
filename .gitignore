@@ -2,3 +2,5 @@
 data/icml_*
 /*/__pycache__
 /__pycache__
+/data/test_vids
+/results/preprocessing_test
