@@ -3,10 +3,40 @@ Three convolution blocks (32, 64, and 128 filters) learn increasingly
 complex facial features. Batch normalization stabilizes training;
 dropout, light training-only augmentation, and early stopping reduce
 overfitting. Global average pooling keeps the classifier compact.
+
+Architecture:
+- Three convolution blocks: 32, 64, and 128 filters.
+- Batch normalization.
+- ReLU activations.
+- Max pooling.
+- Dropout regularization.
+- Global average pooling.
+- Dense classification layer.
+- Seven-class softmax output.
+
+Design iterations and rationale:
+- Start with a compact convolution/pooling network for the 48x48 grayscale
+  input and seven emotion classes.
+- Expand the feature widths across three blocks (32, 64, 128) so later blocks
+  capture progressively more complex facial patterns.
+- Add batch normalization and dropout, plus light augmentation, to stabilize
+  and regularize training.
+- Use global average pooling rather than flattening all feature maps to keep
+  the dense classifier compact.
+- Select the checkpoint with the best PublicTest accuracy and use PrivateTest
+  only for the final evaluation.
+
+Data augmentation:
+- Random horizontal flip.
+- Random rotation.
+- Random zoom.
+
+No separate scores for discarded architecture variants were retained, so
+these iterations document the design decisions rather than measured claims.
 The seven output indices follow the FER2013 mapping:
 0: Angry, 1: Disgust, 2: Fear, 3: Happy, 4: Sad, 5: Surprise, 6: Neutral
 
-The best validation-loss checkpoint is selected during training.
+The best validation-accuracy checkpoint is selected during training.
 
 Model: "emotion_cnn"
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓

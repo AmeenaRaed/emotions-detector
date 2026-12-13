@@ -8,7 +8,10 @@ import pandas as pd
 import tensorflow as tf
 import keras
 from keras import layers
-from scripts.preprocess import preprocess_data
+if __package__:
+    from scripts.preprocess import EMOTION_NAMES, preprocess_data
+else:
+    from preprocess import EMOTION_NAMES, preprocess_data
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 DATA_PATH = ROOT_DIR / "data" / "test.csv"
@@ -16,17 +19,6 @@ OUTPUT_DIR = ROOT_DIR / "results" / "model"
 NUM_CLASSES = 7
 EPOCHS = 50
 BATCH_SIZE = 64
-
-EMOTION_NAMES = (
-    "Angry",
-    "Disgust",
-    "Fear",
-    "Happy",
-    "Sad",
-    "Surprise",
-    "Neutral",
-)
-
 
 def build_model():
     model = keras.Sequential(
@@ -75,6 +67,29 @@ def build_model():
     return model
 
 
+def load_split(dataset_path, usage):
+    data = pd.read_csv(
+        dataset_path,
+        usecols=lambda column: column.strip() in {"emotion", "Usage", "pixels"},
+    )
+    data.columns = data.columns.str.strip()
+    required_columns = {"emotion", "Usage", "pixels"}
+    missing_columns = required_columns.difference(data.columns)
+    if missing_columns:
+        raise ValueError(
+            f"Dataset is missing required columns: {sorted(missing_columns)}"
+        )
+
+    split = data.loc[data["Usage"] == usage, ["emotion", "pixels"]]
+    if split.empty:
+        raise ValueError(f"Dataset has no rows for the {usage!r} split")
+
+    processed = preprocess_data(split)
+    images = np.stack(processed["pixels"].to_numpy())
+    labels = processed["emotion"].to_numpy(dtype=np.int64)
+    return images, labels
+
+
 def load_splits(dataset_path):
     data = pd.read_csv(
         dataset_path,
@@ -109,6 +124,28 @@ def save_architecture(model, output_path):
         "complex facial features. Batch normalization stabilizes training;",
         "dropout, light training-only augmentation, and early stopping reduce",
         "overfitting. Global average pooling keeps the classifier compact.",
+        "",
+        "Architecture:",
+        "- Three convolution blocks: 32, 64, and 128 filters.",
+        "- Batch normalization.",
+        "- ReLU activations.",
+        "- Max pooling.",
+        "- Dropout regularization.",
+        "- Global average pooling.",
+        "- Dense classification layer.",
+        "- Seven-class softmax output.",
+        "- Started with the standard small CNN approach: convolution, pooling,",
+        "  and a seven-class output for 48x48 grayscale faces.",
+        "- Increased the convolution widths through 32, 64, and 128 filters to",
+        "  learn features at progressively coarser spatial resolutions.",
+        "- Added batch normalization, dropout, and light augmentation to",
+        "  regularize the model and reduce overfitting on the relatively small",
+        "  facial-expression dataset.",
+        "- Used global average pooling instead of flattening all feature maps",
+        "  to keep the classifier head compact.",
+        "- Early stopping selects the best validation-accuracy checkpoint;",
+        "  the untouched PrivateTest split is used only for final evaluation.",
+        "",
         "The seven output indices follow the FER2013 mapping:",
         ", ".join(f"{index}: {name}" for index, name in enumerate(EMOTION_NAMES)),
         "",
@@ -205,7 +242,10 @@ def train():
     save_learning_curves(history, OUTPUT_DIR / "learning_curves.png")
 
     best_model = keras.models.load_model(model_path)
-    _, test_accuracy = best_model.evaluate(*test_data, verbose=0)
+    test_loss, test_accuracy = best_model.evaluate(*test_data, verbose=0)
+    pd.DataFrame(
+        [{"test_loss": test_loss, "test_accuracy": test_accuracy}]
+    ).to_csv(OUTPUT_DIR / "metrics.csv", index=False)
     print(f"Accuracy on test set: {test_accuracy:.2%}")
     print(f"Saved model and training artifacts in {OUTPUT_DIR}")
 
